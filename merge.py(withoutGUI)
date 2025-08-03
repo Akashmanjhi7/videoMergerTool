@@ -1,0 +1,78 @@
+import sys
+import os
+import pandas as pd
+from moviepy.editor import VideoFileClip, concatenate_videoclips
+
+# ======= Handle arguments =======
+if len(sys.argv) < 4:
+    print("Usage: python merge_tool.py <excel_file> <outro_file> <video_name_1> <video_name_2> ...")
+    sys.exit(1)
+
+excel_path = sys.argv[1]
+outro_path = sys.argv[2]
+video_names = sys.argv[3:]
+
+# ======= Load Excel =========
+try:
+    df = pd.read_excel(excel_path)
+except Exception as e:
+    print(f"❌ Failed to load Excel file: {e}")
+    sys.exit(1)
+
+clips_to_merge = []
+successfully_added_video_names = []
+
+# ======= Load each main video =======
+for name in video_names:
+    row = df[df['Video_Name'] == name]
+    if row.empty:
+        print(f"❌ '{name}' not found in Excel.")
+        continue
+
+    path = row.iloc[0]['File_Path'] + ".mp4"
+
+    if not os.path.isfile(path):
+        print(f"❌ File '{path}' not found.")
+        continue
+
+    try:
+        clip = VideoFileClip(path)
+        clip = clip.set_audio(clip.audio)  # Make sure audio is preserved
+        clips_to_merge.append(clip)
+        successfully_added_video_names.append(name)
+        print(f"✅ Added: {path}")
+    except Exception as e:
+        print(f"⚠️ Error loading {path}: {e}")
+
+# ======= Add outro =======
+if os.path.isfile(outro_path):
+    try:
+        outro_clip = VideoFileClip(outro_path)
+        outro_clip = outro_clip.set_audio(outro_clip.audio)
+        clips_to_merge.append(outro_clip)
+        print(f"✅ Outro added: {outro_path}")
+    except Exception as e:
+        print(f"⚠️ Failed to load outro: {e}")
+else:
+    print(f"⚠️ Outro file not found: {outro_path}")
+
+# ======= Final merge =======
+if not clips_to_merge:
+    print("❌ No valid videos to merge.")
+    sys.exit(1)
+
+try:
+    final = concatenate_videoclips(clips_to_merge, method="compose")  # 'compose' keeps resolution/audio/fps safe
+
+    output_name = f"{'_'.join(successfully_added_video_names)}_merged.mp4"
+
+    final.write_videofile(output_name, codec="libx264", audio_codec="aac")
+
+    print(f"\n🎉 Merging complete! File saved as: {output_name}")
+
+except Exception as e:
+    print(f"❌ Failed to export final video: {e}")
+
+
+run command python merge_tool.py "C:\Users\hp\Videos\temp\promo_episodes.xlsx" "C:\Users\hp\Videos\temp\outro.mp4" promo_ep_1 promo_ep_2
+
